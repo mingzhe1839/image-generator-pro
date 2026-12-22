@@ -1,0 +1,42 @@
+{
+  "appId": "com.local.imagegeneratorpro",
+  "productName": "ImageGeneratorPro",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "electron-main.js",
+    "server.js",
+    "imageGenerator.js",
+    "logger.js",
+    "appPaths.js",
+    "package.json",
+    "public/**/*",
+    "node_modules/**/*",
+    "!node_modules/.cache/**/*",
+    "!node_modules/**/{test,tests,example,examples}/**/*",
+    "!node_modules/**/*.map"
+  ],
+  "extraResources": [
+    {
+      "from": "realesrgan",
+      "to": "realesrgan",
+      "filter": ["**/*"]
+    },
+    {
+      "from": "app.ico",
+      "to": "app.ico"
+    }
+  ],
+  "asarUnpack": [
+    "node_modules/sharp/**/*",
+    "node_modules/@img/**/*"
+  ],
+  "win": {
+    "target": ["portable"],
+    "icon": "app.ico"
+  },
+  "portable": {
+    "artifactName": "ImageGeneratorPro-${version}-portable.exe"
+  }
+}

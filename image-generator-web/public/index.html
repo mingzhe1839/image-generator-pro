@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>生图工具 Pro</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/favicon-192.png">
+  <script>
+    (function () {
+      var dark = true;
+      try { dark = !(localStorage.getItem('theme') === 'light'); } catch (e) {}
+      if (dark) document.documentElement.classList.add('dark');
+    })();
+  </script>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <!-- 极简顶栏 -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"/>
+            <circle cx="9" cy="9" r="1.75"/>
+            <path d="M21 15l-5-5L5 21"/>
+          </svg>
+        </span>
+        <span class="brand-name">生图工具 Pro</span>
+        <span class="version-pill">Studio</span>
+      </div>
+      <div class="status-pills">
+        <span class="pill conn-pill" id="connStatus" title="WebSocket 连接状态">
+          <span class="dot"></span>
+          <span id="connText">连接中</span>
+        </span>
+        <span class="pill engine-pill" id="engineStatus" title="本地 2K/4K 超分引擎状态">
+          <span class="dot"></span>
+          <span id="engineText">超分检测中</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button type="button" class="top-btn" id="openInterfacesBtn" onclick="openDrawer('interfaces')">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+        <span>接口配置</span>
+        <span class="pill-count" id="topInterfaceCount">0</span>
+      </button>
+      <button type="button" class="top-btn" id="openLogsBtn" onclick="openDrawer('logs')">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>
+        <span>运行日志</span>
+      </button>
+      <button type="button" class="top-btn" id="themeToggle" onclick="toggleTheme()" title="切换深色/浅色主题">浅色模式</button>
+    </div>
+  </header>
+
+  <!-- 左控右画主工作台 -->
+  <main class="workspace">
+    <!-- 左侧创作控制栏 -->
+    <aside class="composer-panel panel">
+      <!-- 当前活跃接口速览 -->
+      <div class="active-iface-bar">
+        <div class="active-iface-info" onclick="openDrawer('interfaces')" title="点击打开接口配置">
+          <span class="iface-label">当前接口</span>
+          <span class="iface-summary" id="activeIfaceSummary">未选择接口</span>
+        </div>
+        <div class="active-iface-actions">
+          <label class="mode-switch-wrap" title="单接口：同时只启用一个；多接口：多个接口并行生成同一提示词">
+            <span class="mode-text" id="modeLabel">单接口</span>
+            <span class="switch">
+              <input type="checkbox" id="multiModeToggle" onchange="toggleMultiMode(event)">
+              <span class="track"></span>
+            </span>
+          </label>
+          <button type="button" class="mini-btn" onclick="openDrawer('interfaces')">管理</button>
+        </div>
+      </div>
+
+      <!-- 提示词区 -->
+      <div class="field-block">
+        <div class="field-head">
+          <label for="prompt">提示词 (Prompt)</label>
+          <div class="field-head-actions">
+            <span class="char-count" id="promptCount">0 字</span>
+            <button type="button" class="text-btn" onclick="openHistoryModal()">历史复用</button>
+            <button type="button" class="text-btn" onclick="clearPrompt()">清空</button>
+          </div>
+        </div>
+        <textarea id="prompt" rows="4" placeholder="描述你想要生成的画面内容，例如：电影级光影，一只坐在窗边的橘猫，浅景深（Ctrl + Enter 快速生成）"></textarea>
+      </div>
+
+      <!-- 尺寸与比例 -->
+      <div class="field-block">
+        <div class="field-head">
+          <label>画面尺寸 <span class="tip-badge" title="1K/2K/4K 对应校准固定像素；自定义宽高必须是 16 的倍数；提示词控制不发送 size 参数">?</span></label>
+          <span class="size-badge" id="sizePreview">1024×1024</span>
+        </div>
+        <div class="seg-tabs" id="resTabs">
+          <button type="button" data-k="1K" class="active">1K</button>
+          <button type="button" data-k="2K">2K</button>
+          <button type="button" data-k="4K">4K</button>
+          <button type="button" data-k="custom">自定义</button>
+          <button type="button" data-k="prompt">提示词控制</button>
+        </div>
+        <div class="ratio-tabs" id="ratioGrid">
+          <button type="button" data-ratio="1:1" class="active">1:1</button>
+          <button type="button" data-ratio="16:9">16:9</button>
+          <button type="button" data-ratio="9:16">9:16</button>
+        </div>
+        <div class="custom-size-row" id="customRow" style="display:none;">
+          <input type="number" id="customW" min="16" max="6336" step="16" value="2048" placeholder="宽">
+          <span class="mul">×</span>
+          <input type="number" id="customH" min="16" max="6336" step="16" value="2048" placeholder="高">
+          <span class="custom-tip">16 的倍数 · 上限 6336</span>
+        </div>
+        <div class="inline-note" id="sizeNote" style="display:none;"></div>
+        <div class="inline-warn" id="sizeWarn" style="display:none;"></div>
+      </div>
+
+      <!-- 质量与数量 -->
+      <div class="field-grid-2">
+        <div class="field-block">
+          <div class="field-head"><label for="quality">生成质量</label></div>
+          <select id="quality">
+            <option value="low">标准 (low)</option>
+            <option value="medium" selected>均衡 (medium)</option>
+            <option value="high">精细 (high)</option>
+          </select>
+        </div>
+        <div class="field-block">
+          <div class="field-head">
+            <label for="n">单接口张数</label>
+            <span class="char-count" id="nHint">最多 0 张</span>
+          </div>
+          <input type="number" id="n" value="1" min="1" max="4">
+        </div>
+      </div>
+
+      <!-- 参考图（支持点击选择 / 拖拽 / Ctrl+V 粘贴 / 画廊一键导入） -->
+      <div class="field-block">
+        <div class="field-head">
+          <label>参考图（图生图，可选）</label>
+          <button type="button" class="text-btn" id="clearRefImages" style="display:none;">清空</button>
+        </div>
+        <div class="ref-dropzone" id="refDropzone" tabindex="0">
+          <input type="file" id="refImages" multiple accept="image/png,image/jpeg,image/webp" hidden>
+          <div class="ref-drop-prompt" onclick="document.getElementById('refImages').click()">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span id="refImagesInfo">点击选择、拖入图片或 Ctrl+V 粘贴（文生图模式）</span>
+          </div>
+          <div class="ref-thumbs" id="refImagesList" style="display:none;"></div>
+        </div>
+      </div>
+
+      <!-- 生成按钮与并发任务反馈 -->
+      <button type="button" class="primary-gen-btn" id="generateBtn" onclick="generate()">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+        <span id="generateBtnLabel">开始生成</span>
+      </button>
+
+      <div id="generationProgress" class="generation-progress" aria-live="polite"></div>
+      <div id="generateStatus" class="status-bar"></div>
+    </aside>
+
+    <!-- 右侧大画廊主舞台 -->
+    <section class="gallery-panel panel">
+      <div class="gallery-toolbar">
+        <div class="gallery-title">
+          <h2>生成画廊</h2>
+          <span class="pill-count" id="imageCount">0 张</span>
+        </div>
+        <div class="gallery-actions">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="gallerySearch" placeholder="筛选提示词 / 模型 / 文件名..." oninput="renderGalleryFilter()">
+          </div>
+          <button type="button" class="mini-btn" onclick="loadImages()" title="刷新磁盘图片列表">刷新</button>
+        </div>
+      </div>
+
+      <div id="imageGrid" class="image-grid">
+        <div class="empty-state">
+          <p>还没有生成图片</p>
+          <span>在左侧输入提示词即可开始创作</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 右侧抽屉：接口配置 -->
+  <div class="drawer-backdrop" id="drawerInterfaces" onclick="if (event.target === this) closeDrawers()">
+    <div class="drawer">
+      <div class="drawer-head">
+        <div class="drawer-title">
+          <span>接口配置</span>
+          <span class="pill-count" id="selectedCount">已选 0 个</span>
+        </div>
+        <div class="drawer-head-actions">
+          <button type="button" class="mini-btn primary" onclick="openAddModal()">+ 添加接口</button>
+          <button type="button" class="mini-btn" onclick="saveConfig()">保存配置</button>
+          <button type="button" class="close-btn" onclick="closeDrawers()" aria-label="关闭">×</button>
+        </div>
+      </div>
+      <div class="drawer-body">
+        <div id="configStatus" class="status-bar"></div>
+        <div class="interface-list" id="interfaceList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧抽屉：运行日志 -->
+  <div class="drawer-backdrop" id="drawerLogs" onclick="if (event.target === this) closeDrawers()">
+    <div class="drawer">
+      <div class="drawer-head">
+        <div class="drawer-title">
+          <span>运行日志</span>
+        </div>
+        <div class="drawer-head-actions">
+          <button type="button" class="mini-btn" onclick="loadLogs()">加载服务端日志</button>
+          <button type="button" class="mini-btn" onclick="clearLogs()">清空</button>
+          <button type="button" class="close-btn" onclick="closeDrawers()" aria-label="关闭">×</button>
+        </div>
+      </div>
+      <div class="drawer-body">
+        <div class="log-container" id="logContainer">
+          <div class="log-line info">等待日志...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史提示词复用弹窗 -->
+  <div class="modal-overlay" id="historyModal" onclick="if (event.target === this) closeHistoryModal()">
+    <div class="modal">
+      <div class="modal-title">
+        <span>历史提示词</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="mini-btn" onclick="clearHistory()">清空历史</button>
+          <button type="button" class="close-btn" onclick="closeHistoryModal()">×</button>
+        </div>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </div>
+  </div>
+
+  <!-- 添加接口弹窗 -->
+  <div class="modal-overlay" id="addModal" onclick="if (event.target === this) closeAddModal()">
+    <div class="modal">
+      <div class="modal-title">
+        <span>添加新接口</span>
+        <button type="button" class="close-btn" onclick="closeAddModal()">×</button>
+      </div>
+      <div class="form-group">
+        <label>接口名称</label>
+        <input type="text" id="newName" placeholder="例如: OpenAI 主账号">
+      </div>
+      <div class="form-group">
+        <label>接入地址</label>
+        <input type="text" id="newBaseUrl" placeholder="例如: https://api.openai.com/v1" value="https://api.openai.com/v1">
+      </div>
+      <div class="form-group">
+        <label>API Key</label>
+        <input type="password" id="newApiKey" placeholder="输入你的 API Key">
+      </div>
+      <div class="form-group">
+        <label>模型</label>
+        <input type="text" id="newModel" placeholder="例如: gpt-image-2, dall-e-3, flux" value="gpt-image-2">
+      </div>
+      <div class="modal-buttons">
+        <button type="button" class="btn-ghost" onclick="closeAddModal()">取消</button>
+        <button type="button" class="btn-accent" onclick="confirmAddInterface()">确认添加</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 编辑接口弹窗 -->
+  <div class="modal-overlay" id="editInterfaceModal" onclick="if (event.target === this) closeEditModal()">
+    <div class="modal edit-modal">
+      <div class="modal-title">
+        <span>编辑接口</span>
+        <span class="modal-title-warning" id="editWarning" style="display:none;"></span>
+        <button type="button" class="close-btn" onclick="closeEditModal()">×</button>
+      </div>
+      <div class="form-group">
+        <label>接口名称</label>
+        <input type="text" id="editName" placeholder="例如: OpenAI 主账号" oninput="syncEditSelectionState()">
+      </div>
+      <div class="form-group">
+        <label>接入地址</label>
+        <input type="text" id="editBaseUrl" placeholder="例如: https://api.openai.com/v1" oninput="syncEditSelectionState()">
+      </div>
+      <div class="form-group">
+        <label>API Key</label>
+        <input type="password" id="editApiKey" placeholder="输入你的 API Key" oninput="syncEditSelectionState()">
+      </div>
+      <div class="form-group">
+        <label>模型</label>
+        <select id="editModel" onchange="onEditModelSelect(this.value)"></select>
+      </div>
+      <div class="modal-buttons">
+        <button type="button" class="btn-ghost" onclick="closeEditModal()">取消</button>
+        <button type="button" class="btn-accent" onclick="confirmInterfaceEdit()">确认修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自定义模型弹窗 -->
+  <div class="modal-overlay" id="customModelModal" onclick="if (event.target === this) closeCustomModelModal()">
+    <div class="modal">
+      <div class="modal-title">
+        <span>自定义模型名称</span>
+        <button type="button" class="close-btn" onclick="closeCustomModelModal()">×</button>
+      </div>
+      <div class="form-group">
+        <label>模型名称</label>
+        <input type="text" id="customModelInput" placeholder="例如: gpt-image-2, flux-pro, nano-banana">
+      </div>
+      <div class="modal-buttons">
+        <button type="button" class="btn-ghost" onclick="closeCustomModelModal()">取消</button>
+        <button type="button" class="btn-accent" onclick="confirmCustomModel()">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全屏灯箱预览弹窗 -->
+  <div class="modal-overlay" id="previewModal" onclick="if (event.target === this && !window.__previewPanning) closePreview()">
+    <div class="modal preview-modal" onclick="if (!event.target.closest('#previewWrap') && !event.target.closest('#previewPromptBox') && !event.target.closest('button') && !window.__previewPanning) closePreview()">
+      <div class="preview-head">
+        <span id="previewName" class="preview-filename">图片预览</span>
+        <div class="preview-tools">
+          <button type="button" class="mini-btn" onclick="stepPreview(-1)" title="上一张 (←)">← 上一张</button>
+          <button type="button" class="mini-btn" onclick="stepPreview(1)" title="下一张 (→)">下一张 →</button>
+          <button type="button" class="mini-btn" id="previewUpscale2k" onclick="upscalePreview('2k')" title="本地真实超分 / Lanczos 放大到 2K (长边 2560)">2K 放大</button>
+          <button type="button" class="mini-btn" id="previewUpscale4k" onclick="upscalePreview('4k')" title="本地真实超分 / Lanczos 放大到 4K (长边 4096)">4K 放大</button>
+          <button type="button" class="mini-btn" onclick="usePreviewAsRef()" title="加入参考图用于图生图">设为参考图</button>
+          <button type="button" class="mini-btn" onclick="downloadPreview()">下载原图</button>
+          <button type="button" class="mini-btn danger" id="previewDeleteBtn" onclick="deletePreview()">删除</button>
+          <button type="button" class="close-btn" onclick="closePreview()">×</button>
+        </div>
+      </div>
+      <div class="preview-body">
+        <div class="preview-hint">
+          滚轮缩放 · 按住拖动 · 双击复位 · 键盘 ← / → 切换 · Esc 关闭
+          <span id="previewZoomLabel" class="zoom-tag">适配</span>
+        </div>
+        <div class="preview-zoom-wrap" id="previewWrap">
+          <img id="previewImg" src="" alt="">
+        </div>
+        <div class="preview-prompt" id="previewPromptBox" style="display:none;">
+          <div class="preview-prompt-head">
+            <span>生成提示词</span>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="text-btn" onclick="copyPreviewPrompt()">复制</button>
+              <button type="button" class="text-btn" onclick="reusePreviewPrompt()">填回创作台</button>
+            </div>
+          </div>
+          <div class="preview-prompt-text" id="previewPromptText"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/state.js"></script>
+  <script src="/js/preview.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

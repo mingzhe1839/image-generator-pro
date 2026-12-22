@@ -1,0 +1,30 @@
+{
+  "name": "image-generator-pro",
+  "version": "2.2.0",
+  "description": "个人本机 AI 图片生成工具，支持多接口、文生图、图生图和预览放大",
+  "main": "electron-main.js",
+  "private": false,
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.js",
+    "desktop": "electron .",
+    "check": "node --check appPaths.js && node --check server.js && node --check imageGenerator.js && node --check logger.js && node --check electron-main.js && node --check public/js/state.js && node --check public/js/preview.js && node --check public/js/app.js",
+    "test": "node --test test/*.test.js",
+    "audit": "npm audit --omit=dev",
+    "build:win": "electron-builder --win portable --config electron-builder.json"
+  },
+  "dependencies": {
+    "axios": "^1.6.0",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "form-data": "^4.0.0",
+    "node-cache": "^5.1.2",
+    "sharp": "^0.35.3",
+    "socket.io": "^4.6.0",
+    "winston": "^3.11.0"
+  },
+  "devDependencies": {
+    "electron": "^37.2.1",
+    "electron-builder": "^26.0.12"
+  }
+}

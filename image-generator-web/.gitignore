@@ -1,0 +1,27 @@
+# Dependencies and build output
+node_modules/
+dist/
+release/
+
+# Local configuration and secrets
+.env
+config.json
+
+# User-generated local data
+generated_images/
+data/
+logs/
+image-meta.json
+
+# Local GPU restorer environment and model weights
+restorer/weights/
+restorer/weights/.nmkd-superscale.params.pth
+restorer/weights/.nmkd-superscale.rrdb.params.pth
+restorer/.venv/
+restorer/__pycache__/
+gfpgan/weights/
+restorer-*-test.png
+
+# OS files
+.DS_Store
+Thumbs.db
